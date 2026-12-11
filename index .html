@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Air Type Virtual Keyboard</title>
+  <style>
+    body { margin: 0; font-family: Arial, sans-serif; background: #111827; color: #fff; text-align: center; }
+    #output { width: 92%; margin: 12px auto; padding: 10px; min-height: 54px; background: #1f2937; border-radius: 8px; font-size: 18px; }
+    .wrap { position: relative; width: 96vw; max-width: 480px; margin: 0 auto; }
+    video, canvas { width: 100%; border-radius: 10px; transform: scaleX(-1); }
+    canvas { position: absolute; left: 0; top: 0; }
+  </style>
+</head>
+<body>
+  <h3>Air Type Virtual Keyboard</h3>
+  <div id="output" contenteditable="true"></div>
+  <div class="wrap">
+    <video id="video" playsinline autoplay muted></video>
+    <canvas id="overlay"></canvas>
+  </div>
+
+  <script type="module">
+    import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+    const keys = ["Q","W","E","R","T","Y","U","I","O","P","A","S","D","F","G","H","J","K","L","SPACE","BACK"];
+    const output = document.getElementById("output");
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("overlay");
+    const ctx = canvas.getContext("2d");
+
+    const vision = await FilesetResolver.forVisionTasks(
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+    );
+    const handLandmarker = await HandLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+        delegate: "GPU"
+      },
+      runningMode: "VIDEO",
+      numHands: 1
+    });
+
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+    video.srcObject = stream;
+    await video.play();
+
+    let pinchedLastFrame = false;
+
+    function drawKeys() {
+      canvas.width = video.videoWidth || 480;
+      canvas.height = video.videoHeight || 360;
+      const cols = 7;
+      const rows = Math.ceil(keys.length / cols);
+      const kw = canvas.width / cols;
+      const kh = (canvas.height * 0.45) / rows;
+      const topY = canvas.height * 0.52;
+
+      return keys.map((label, i) => {
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        const x = col * kw;
+        const y = topY + row * kh;
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 2, y + 2, kw - 4, kh - 4);
+        ctx.save();
+        ctx.translate(x + kw / 2, y + kh / 2);
+        ctx.scale(-1, 1);
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 14px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, 0, 0);
+        ctx.restore();
+        return { label, x, y, w: kw, h: kh };
+      });
+    }
+
+    function applyKey(label) {
+      if (label === "SPACE") output.innerText += " ";
+      else if (label === "BACK") output.innerText = output.innerText.slice(0, -1);
+      else output.innerText += label.toLowerCase();
+    }
+
+    function loop() {
+      const boxes = drawKeys();
+      const res = handLandmarker.detectForVideo(video, performance.now());
+      if (res.landmarks && res.landmarks[0]) {
+        const lm = res.landmarks[0];
+        const idx = lm[8];
+        const thm = lm[4];
+        const px = idx.x * canvas.width;
+        const py = idx.y * canvas.height;
+        const dist = Math.hypot((idx.x - thm.x) * canvas.width, (idx.y - thm.y) * canvas.height);
+
+        ctx.beginPath();
+        ctx.arc(px, py, 10, 0, Math.PI * 2);
+        ctx.fillStyle = dist < 35 ? "#22c55e" : "#facc15";
+        ctx.fill();
+
+        const hit = boxes.find(b => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h);
+        const isPinch = dist < 35;
+        if (hit && isPinch && !pinchedLastFrame) {
+          applyKey(hit.label);
+        }
+        pinchedLastFrame = isPinch;
+      }
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Air Type Virtual Keyboard</title>
+  <style>
+    body { margin: 0; font-family: Arial, sans-serif; background: #111827; color: #fff; text-align: center; }
+    #output { width: 92%; margin: 12px auto; padding: 10px; min-height: 54px; background: #1f2937; border-radius: 8px; font-size: 18px; }
+    .wrap { position: relative; width: 96vw; max-width: 480px; margin: 0 auto; }
+    video, canvas { width: 100%; border-radius: 10px; transform: scaleX(-1); }
+    canvas { position: absolute; left: 0; top: 0; }
+  </style>
+</head>
+<body>
+  <h3>Air Type Virtual Keyboard</h3>
+  <div id="output" contenteditable="true"></div>
+  <div class="wrap">
+    <video id="video" playsinline autoplay muted></video>
+    <canvas id="overlay"></canvas>
+  </div>
+
+  <script type="module">
+    import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+    const keys = ["Q","W","E","R","T","Y","U","I","O","P","A","S","D","F","G","H","J","K","L","SPACE","BACK"];
+    const output = document.getElementById("output");
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("overlay");
+    const ctx = canvas.getContext("2d");
+
+    const vision = await FilesetResolver.forVisionTasks(
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+    );
+    const handLandmarker = await HandLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+        delegate: "GPU"
+      },
+      runningMode: "VIDEO",
+      numHands: 1
+    });
+
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+    video.srcObject = stream;
+    await video.play();
+
+    let pinchedLastFrame = false;
+
+    function drawKeys() {
+      canvas.width = video.videoWidth || 480;
+      canvas.height = video.videoHeight || 360;
+      const cols = 7;
+      const rows = Math.ceil(keys.length / cols);
+      const kw = canvas.width / cols;
+      const kh = (canvas.height * 0.45) / rows;
+      const topY = canvas.height * 0.52;
+
+      return keys.map((label, i) => {
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        const x = col * kw;
+        const y = topY + row * kh;
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 2, y + 2, kw - 4, kh - 4);
+        ctx.save();
+        ctx.translate(x + kw / 2, y + kh / 2);
+        ctx.scale(-1, 1);
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 14px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, 0, 0);
+        ctx.restore();
+        return { label, x, y, w: kw, h: kh };
+      });
+    }
+
+    function applyKey(label) {
+      if (label === "SPACE") output.innerText += " ";
+      else if (label === "BACK") output.innerText = output.innerText.slice(0, -1);
+      else output.innerText += label.toLowerCase();
+    }
+
+    function loop() {
+      const boxes = drawKeys();
+      const res = handLandmarker.detectForVideo(video, performance.now());
+      if (res.landmarks && res.landmarks[0]) {
+        const lm = res.landmarks[0];
+        const idx = lm[8];
+        const thm = lm[4];
+        const px = idx.x * canvas.width;
+        const py = idx.y * canvas.height;
+        const dist = Math.hypot((idx.x - thm.x) * canvas.width, (idx.y - thm.y) * canvas.height);
+
+        ctx.beginPath();
+        ctx.arc(px, py, 10, 0, Math.PI * 2);
+        ctx.fillStyle = dist < 35 ? "#22c55e" : "#facc15";
+        ctx.fill();
+
+        const hit = boxes.find(b => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h);
+        const isPinch = dist < 35;
+        if (hit && isPinch && !pinchedLastFrame) {
+          applyKey(hit.label);
+        }
+        pinchedLastFrame = isPinch;
+      }
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
